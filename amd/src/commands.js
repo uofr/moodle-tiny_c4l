@@ -21,7 +21,6 @@
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {getButtonImage} from 'editor_tiny/utils';
 import {get_string as getString} from 'core/str';
 import {handleAction} from './ui';
 import {
@@ -31,43 +30,74 @@ import {
     icon,
 } from './common';
 import {
-        isC4LVisible,
-        getpreviewCSS
+    isC4LVisible,
+    getpreviewCSS
 } from './options';
+
+// C4L(cube + 3D circle)
+const customC4lIcon = `
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linejoin="round">
+  <!-- Cube base (thin lines) -->
+  <path d="M12 4 0.5 9v10l11.5 5 11.5-5V9L12 4z" fill="none" stroke="currentColor" stroke-width="0.8"></path>
+  <path d="M0.5 9l11.5 5 11.5-5" fill="none" stroke="currentColor" stroke-width="0.8"></path>
+  <path d="M12 24V14" fill="none" stroke="currentColor" stroke-width="0.8"></path>
+
+  <!-- Cylinder with two ellipses -->
+  <ellipse cx="12" cy="5" rx="6" ry="1.5" fill="none" stroke="currentColor" stroke-width="0.8"></ellipse>
+  <ellipse cx="12" cy="8" rx="6" ry="1.5" fill="none" stroke="currentColor" stroke-width="0.8"></ellipse>
+
+  <!-- Left vertical line -->
+  <line x1="6" y1="5" x2="6" y2="8" stroke="currentColor" stroke-width="0.8"></line>
+  <!-- Right vertical line -->
+  <line x1="18" y1="5" x2="18" y2="8" stroke="currentColor" stroke-width="0.8"></line>
+</svg>
+
+`;
+
 
 export const getSetup = async() => {
     const [
         c4lButtonNameTitle,
         c4lMenuItemNameTitle,
-        buttonImage,
     ] = await Promise.all([
         getString('button_c4l', component),
         getString('menuitem_c4l', component),
-        getButtonImage('icon', component),
     ]);
+
 
     return (editor) => {
         if (isC4LVisible(editor)) {
-            // Register the C4L Icon.
-            editor.ui.registry.addIcon(icon, buttonImage.html);
+            // Register custom inline SVG as icon
+            editor.ui.registry.addIcon(icon, customC4lIcon);
+            //Load stylsheet for custom accordion
+            editor.on('init', () => {
+                const doc = editor.getDoc();
+                if (doc) {
+                    const c4lCSS = doc.createElement('link');
+                    c4lCSS.rel = 'stylesheet';
+                    c4lCSS.type = 'text/css';
+                    c4lCSS.href = M.cfg.wwwroot + '/lib/editor/tiny/plugins/c4l/c4l_style.css';
+                    doc.head.appendChild(c4lCSS);
+                }
+            });
 
-            // Register the C4L Toolbar Button.
+            // Toolbar button
             editor.ui.registry.addButton(c4lButtonName, {
                 icon,
                 tooltip: c4lButtonNameTitle,
                 onAction: () => handleAction(editor),
             });
 
-            // Add the C4L Menu Item.
-            // This allows it to be added to a standard menu, or a context menu.
+            // Menu item
             editor.ui.registry.addMenuItem(c4lMenuItemName, {
                 icon,
                 text: c4lMenuItemNameTitle,
                 onAction: () => handleAction(editor),
             });
 
-            // Inject custom CSS.
-            editor.options.set('content_style', getpreviewCSS(editor));
+            // Inject CSS
+             editor.options.set('content_style', getpreviewCSS(editor));
+
         }
     };
 };
