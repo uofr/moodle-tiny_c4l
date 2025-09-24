@@ -259,62 +259,65 @@ const handleButtonClick = (event, editor, modal) => {
     const container = document.createElement('div');
     container.innerHTML = component.code;
 
-    // Generate unique IDs
-    const uniqueID = generateRandomID();
-    const headingID = generateRandomID();
-    const collapseID = generateRandomID();
-    const randomId = generateRandomID();
+    let randomId = generateRandomID(); // Always create random ID for placeholder
 
-    // Replace placeholders
-    container.querySelectorAll('.accordion').forEach(acc => {
-        // Set unique IDs
-        acc.id = uniqueID;
+    // === Accordion-specific logic ===
+    if (container.querySelector('.accordion')) {
+        const uniqueID = generateRandomID();
+        const headingID = generateRandomID();
+        const collapseID = generateRandomID();
 
-        // Replace custom class placeholder
-        acc.className = acc.className.replace('{{CUSTOMCLASS}}', 'c4lv-' + component.name);
+        container.querySelectorAll('.accordion').forEach(acc => {
+            acc.id = uniqueID;
+            acc.className = acc.className.replace('{{CUSTOMCLASS}}', 'c4lv-' + component.name);
 
-        // Header
-        const header = acc.querySelector('.card-header');
-        if (header) header.id = headingID;
+            const header = acc.querySelector('.card-header');
+            if (header) header.id = headingID;
 
-        // Collapse
-        const collapse = acc.querySelector('.collapse');
-        if (collapse) {
-            collapse.id = collapseID;
-            collapse.setAttribute('aria-labelledby', headingID);
-            collapse.setAttribute('data-parent', `#${uniqueID}`);
-        }
+            const collapse = acc.querySelector('.collapse');
+            if (collapse) {
+                collapse.id = collapseID;
+                collapse.setAttribute('aria-labelledby', headingID);
+                collapse.setAttribute('data-parent', `#${uniqueID}`);
+            }
 
-        // Button inside header
-        const button = acc.querySelector('button[data-toggle="collapse"]');
-        if (button) {
-            button.setAttribute('data-target', `#${collapseID}`);
-            button.setAttribute('aria-controls', collapseID);
-        }
+            const button = acc.querySelector('button[data-toggle="collapse"]');
+            if (button) {
+                button.setAttribute('data-target', `#${collapseID}`);
+                button.setAttribute('aria-controls', collapseID);
+            }
 
-        // Replace placeholder in card-body
-        const cardBody = acc.querySelector('.card-body');
-        if (cardBody) {
-            const sel = editor.selection.getContent();
-            const placeholderText = sel.length > 0 ? sel : component.text;
+            const cardBody = acc.querySelector('.card-body');
+            if (cardBody) {
+                const sel = editor.selection.getContent();
+                const placeholderText = sel.length > 0 ? sel : component.text;
 
-            cardBody.innerHTML = '';
-            const span = document.createElement('span');
-            span.dataset.id = randomId;
-            span.innerHTML = placeholderText;
-            cardBody.appendChild(span);
-        }
-    });
-
-    // Apply variants if any
-    const variants = getVariantsClass(component.name);
-    if (variants.length) {
-        container.querySelectorAll('.accordion').forEach(acc => acc.classList.add(...variants));
+                cardBody.innerHTML = '';
+                const span = document.createElement('span');
+                span.dataset.id = randomId;
+                span.innerHTML = placeholderText;
+                cardBody.appendChild(span);
+            }
+        });
     }
 
-    // Final HTML
+    // === Generic placeholder replacement (works for all templates) ===
     let componentHTML = container.innerHTML;
-    componentHTML = applyRandomID(componentHTML);
+
+    const sel = editor.selection.getContent();
+    const placeholderText = sel.length > 0 ? sel : component.text;
+    const newNode = `<span data-id="${randomId}">${placeholderText}</span>`;
+
+    componentHTML = componentHTML.replace('{{PLACEHOLDER}}', newNode);
+
+    const variants = getVariantsClass(component.name);
+    componentHTML = componentHTML.replace('{{VARIANTS}}', variants.length ? variants.join(' ') : '');
+    componentHTML = componentHTML.replace('{{VARIANTSHTML}}', variants.length ? getVariantsHtml(component.name) : '');
+
+    // Apply transformations
+    if (container.querySelector('.accordion')) {
+        componentHTML = applyRandomID(componentHTML);
+    }
     componentHTML = applyLangStrings(componentHTML);
 
     // Insert into TinyMCE
@@ -327,7 +330,7 @@ const handleButtonClick = (event, editor, modal) => {
     modal.destroy();
     editor.focus();
 
-    console.log('[DEBUG] Component inserted with IDs:', uniqueID, headingID, collapseID, randomId);
+    console.log('[DEBUG] Component inserted:', selectedButton);
 };
 
 
