@@ -220,54 +220,90 @@ const handleModalHidden = (editor) => {
  * @param {obj} modal
  */
 const handleButtonClick = (event, editor, modal) => {
-    const selectedButton = event.target.closest('button').dataset.id;
+    const btn = event.target.closest('button');
+    if (!btn) return;
 
-    // Find the selected component.
-    const component = Components.find(element => element.name == selectedButton);
-    if (!component) {
-        return;
-    }
+    const selectedButton = btn.dataset.id;
+    const component = Components.find(el => el.name === selectedButton);
+    if (!component) return;
 
-    let componentCode = component.code;
-    // Generate unique IDs for accordion elements.
-    let uniqueID = generateRandomID();
-    let headingID = generateRandomID();
-    let collapseID = generateRandomID();
-    // Replace placeholders with unique IDs.
-    componentCode = componentCode.replace(/__UNIQUEID__/g, uniqueID);
-    componentCode = componentCode.replace(/__HEADINGID__/g, headingID);
-    componentCode = componentCode.replace(/__COLLAPSEID__/g, collapseID);
+    console.log('[DEBUG] Inserting component:', selectedButton);
 
-    // Handle placeholder text.
-    const sel = editor.selection.getContent();
-    const placeholder = sel.length > 0 ? sel : component.text;
+    // Parse HTML into DOM
+    const container = document.createElement('div');
+    container.innerHTML = component.code;
+
+    // Generate unique IDs
+    const uniqueID = generateRandomID();
+    const headingID = generateRandomID();
+    const collapseID = generateRandomID();
     const randomId = generateRandomID();
-    const newNode = `<span data-id="${randomId}">${placeholder}</span>`;
 
-    componentCode = componentCode.replace('{{PLACEHOLDER}}', newNode);
+    // Replace placeholders
+    container.querySelectorAll('.accordion').forEach(acc => {
+        // Set unique IDs
+        acc.id = uniqueID;
 
-    // Apply active variants.
+        // Replace custom class placeholder
+        acc.className = acc.className.replace('{{CUSTOMCLASS}}', 'c4lv-' + component.name);
+
+        // Header
+        const header = acc.querySelector('.card-header');
+        if (header) header.id = headingID;
+
+        // Collapse
+        const collapse = acc.querySelector('.collapse');
+        if (collapse) {
+            collapse.id = collapseID;
+            collapse.setAttribute('aria-labelledby', headingID);
+            collapse.setAttribute('data-parent', `#${uniqueID}`);
+        }
+
+        // Button inside header
+        const button = acc.querySelector('button[data-toggle="collapse"]');
+        if (button) {
+            button.setAttribute('data-target', `#${collapseID}`);
+            button.setAttribute('aria-controls', collapseID);
+        }
+
+        // Replace placeholder in card-body
+        const cardBody = acc.querySelector('.card-body');
+        if (cardBody) {
+            const sel = editor.selection.getContent();
+            const placeholderText = sel.length > 0 ? sel : component.text;
+
+            cardBody.innerHTML = '';
+            const span = document.createElement('span');
+            span.dataset.id = randomId;
+            span.innerHTML = placeholderText;
+            cardBody.appendChild(span);
+        }
+    });
+
+    // Apply variants if any
     const variants = getVariantsClass(component.name);
-    componentCode = componentCode.replace('{{VARIANTS}}', variants.length > 0 ? variants.join(' ') : '');
-    componentCode = componentCode.replace('{{VARIANTSHTML}}', variants.length > 0 ? getVariantsHtml(component.name) : '');
-
-    // Apply additional transformations.
-    componentCode = applyRandomID(componentCode);
-    componentCode = applyLangStrings(componentCode);
-
-    // Insert modified component into TinyMCE editor.
-    editor.selection.setContent(componentCode);
-
-    // Select inserted text.
-    const nodeSel = editor.dom.select(`span[data-id="${randomId}"]`);
-    if (nodeSel?.[0]) {
-        editor.selection.select(nodeSel[0]);
+    if (variants.length) {
+        container.querySelectorAll('.accordion').forEach(acc => acc.classList.add(...variants));
     }
 
-    // Close modal and refocus editor.
+    // Final HTML
+    let componentHTML = container.innerHTML;
+    componentHTML = applyRandomID(componentHTML);
+    componentHTML = applyLangStrings(componentHTML);
+
+    // Insert into TinyMCE
+    editor.selection.setContent(componentHTML);
+
+    // Select inserted span
+    const insertedSpan = editor.dom.select(`span[data-id="${randomId}"]`);
+    if (insertedSpan?.[0]) editor.selection.select(insertedSpan[0]);
+
     modal.destroy();
     editor.focus();
+
+    console.log('[DEBUG] Component inserted with IDs:', uniqueID, headingID, collapseID, randomId);
 };
+
 
 /**
  * Handle a mouse events mouseenter/mouseleave in a component button.
