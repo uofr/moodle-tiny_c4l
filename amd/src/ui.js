@@ -247,13 +247,15 @@ const handleModalHidden = (editor) => {
  */
 const handleButtonClick = (event, editor, modal) => {
     const btn = event.target.closest('button');
-    if (!btn) return;
+    if (!btn) {
+        return;
+    }
 
     const selectedButton = btn.dataset.id;
     const component = Components.find(el => el.name === selectedButton);
-    if (!component) return;
-
-    console.log('[DEBUG] Inserting component:', selectedButton);
+    if (!component) {
+        return;
+    }
 
     // Parse HTML into DOM
     const container = document.createElement('div');
@@ -272,7 +274,9 @@ const handleButtonClick = (event, editor, modal) => {
             acc.className = acc.className.replace('{{CUSTOMCLASS}}', 'c4lv-' + component.name);
 
             const header = acc.querySelector('.card-header');
-            if (header) header.id = headingID;
+            if (header) {
+                header.id = headingID;
+            }
 
             const collapse = acc.querySelector('.collapse');
             if (collapse) {
@@ -325,12 +329,12 @@ const handleButtonClick = (event, editor, modal) => {
 
     // Select inserted span
     const insertedSpan = editor.dom.select(`span[data-id="${randomId}"]`);
-    if (insertedSpan?.[0]) editor.selection.select(insertedSpan[0]);
+    if (insertedSpan?.[0]) {
+        editor.selection.select(insertedSpan[0]);
+    }
 
     modal.destroy();
     editor.focus();
-
-    console.log('[DEBUG] Component inserted:', selectedButton);
 };
 
 
