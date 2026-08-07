@@ -55,6 +55,7 @@ let langStrings = {};
 let previewCSS = '';
 let customComponents = [];
 const compPrefix = 'c4lv-';
+const previewStylesId = 'c4l-preview-styles';
 
 /**
  * Handle action
@@ -98,9 +99,13 @@ const displayDialogue = async(editor) => {
 
     // Inject custom component styles in editor.
     if (previewCSS !== "") {
+        const body = editor.targetElm.closest('body');
+        // Avoid stacking duplicate style elements on repeated modal openings.
+        body.querySelector('#' + previewStylesId)?.remove();
         const styles = document.createElement('style');
+        styles.id = previewStylesId;
         styles.textContent = previewCSS;
-        editor.targetElm.closest('body').appendChild(styles);
+        body.appendChild(styles);
     }
 
     modal.show();
@@ -229,13 +234,51 @@ const handleButtonFilterClick = (event, modal) => {
 };
 
 /**
+ * Reposition the shared modal backdrop below the topmost modal still open.
+ *
+ * When the C4L modal is opened while nested inside other Moodle modals (for
+ * example editing a Text block content launched from the "Add a block" flow),
+ * Moodle's shared backdrop can be left on top of the remaining modals after the
+ * C4L modal is destroyed, greying out and blocking the editor. See issue #22.
+ */
+const restoreBackdrop = () => {
+    // Defer until the C4L modal has finished hiding and removing itself.
+    window.setTimeout(() => {
+        const modals = Array.from(document.querySelectorAll('.modal.show'))
+            .filter((modal) => {
+                const rect = modal.getBoundingClientRect();
+                return rect.width > 0 && rect.height > 0;
+            });
+
+        // No modal left open: let the core handle hiding the backdrop.
+        if (modals.length === 0) {
+            return;
+        }
+
+        const topZIndex = Math.max(...modals.map(
+            (modal) => parseInt(window.getComputedStyle(modal).zIndex, 10) || 0
+        ));
+
+        document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+            const backdropZIndex = parseInt(window.getComputedStyle(backdrop).zIndex, 10) || 0;
+            if (backdropZIndex >= topZIndex) {
+                backdrop.style.zIndex = (topZIndex - 1).toString();
+            }
+        });
+    }, 0);
+};
+
+/**
  * Handle when closing the Modal.
  *
  * @param {obj} editor
  */
 const handleModalHidden = (editor) => {
-    editor.targetElm.closest('body').classList.remove('c4l-modal-no-preview');
+    const body = editor.targetElm.closest('body');
+    body.classList.remove('c4l-modal', 'c4l-modal-no-preview');
+    body.querySelector('#' + previewStylesId)?.remove();
     saveVariantPreferences(Components);
+    restoreBackdrop();
 };
 
 /**
@@ -250,11 +293,51 @@ const handleButtonClick = (event, editor, modal) => {
     if (!btn) {
         return;
     }
+    const selectedButton = event.target.closest('button').dataset.id;
 
-    const selectedButton = btn.dataset.id;
-    const component = Components.find(el => el.name === selectedButton);
-    if (!component) {
-        return;
+    // Component button.
+    const component = Components.find(element => element.name == selectedButton);
+    if (component != undefined) {
+        const sel = editor.selection.getContent();
+        let componentCode = component.code;
+        const placeholder = (sel.length > 0 ? sel : component.text);
+
+        // Create a new node to replace the placeholder.
+        const randomId = generateRandomID();
+        const newNode = document.createElement('span');
+        newNode.dataset.id = randomId;
+        newNode.innerHTML = placeholder;
+        componentCode = componentCode.replace('{{PLACEHOLDER}}', newNode.outerHTML);
+
+        // Return active variants for current component.
+        const variants = getVariantsClass(component.name);
+
+        // Apply variants to html component.
+        if (variants.length > 0) {
+            componentCode = componentCode.replace('{{VARIANTS}}', variants.join(' '));
+            componentCode = componentCode.replace('{{VARIANTSHTML}}', getVariantsHtml(component.name));
+        } else {
+            componentCode = componentCode.replace('{{VARIANTS}}', '');
+            componentCode = componentCode.replace('{{VARIANTSHTML}}', '');
+        }
+
+        // Apply random IDs.
+        componentCode = applyRandomID(componentCode);
+
+        // Apply lang strings.
+        componentCode = applyLangStrings(componentCode);
+
+        // Sets new content.
+        editor.insertContent(componentCode);
+
+        // Select text.
+        const nodeSel = editor.dom.select('span[data-id="' + randomId + '"]');
+        if (nodeSel?.[0]) {
+            editor.selection.select(nodeSel[0]);
+        }
+
+        modal.destroy();
+        editor.focus();
     }
 
     // Parse HTML into DOM
